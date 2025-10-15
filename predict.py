@@ -3,7 +3,8 @@
 
 import json
 from os.path import abspath, dirname
-
+import os
+import logging
 import torch
 import torchaudio
 from cog import BasePredictor, Input, Path
@@ -14,8 +15,8 @@ from stable_audio_tools.models.factory import create_model_from_config
 from stable_audio_tools.models.utils import load_ckpt_state_dict
 from weights_downloader import WeightsDownloader
 
-MODEL_PATH = "/src/models"
-WEIGHTS_STR = "stable-audio-open-1.0"
+MODEL_PATH = os.getenv("MODEL_DIR", "/src/models")
+WEIGHTS_STR = os.getenv("WEIGHTS_NAME", "stable-audio-open-1.0")
 
 
 class Predictor(BasePredictor):
@@ -28,14 +29,24 @@ class Predictor(BasePredictor):
     def _load_model(
         self,
     ):
-        weights_downloader = WeightsDownloader()
-        weights_downloader.download_weights(WEIGHTS_STR, MODEL_PATH)
-        model_config_path = f"{MODEL_PATH}/{WEIGHTS_STR}/model_config.json"
-        model_ckpt_path = f"{MODEL_PATH}/{WEIGHTS_STR}/model.ckpt"
-        with open(model_config_path) as f:
-            model_config = json.load(f)
-        model = create_model_from_config(model_config)
-        model.load_state_dict(load_ckpt_state_dict(model_ckpt_path))
+        try:
+            logging.info(f"Loading model from {MODEL_PATH}/{WEIGHTS_STR}")
+            model_config_path = f"{MODEL_PATH}/{WEIGHTS_STR}/model_config.json"
+            model_ckpt_path = f"{MODEL_PATH}/{WEIGHTS_STR}/model.ckpt"
+            with open(model_config_path) as f:
+                model_config = json.load(f)
+            model = create_model_from_config(model_config)
+            model.load_state_dict(load_ckpt_state_dict(model_ckpt_path))
+        except Exception as e:
+            logging.info(f"Model not found at {MODEL_PATH}/{WEIGHTS_STR}, downloading...")
+            weights_downloader = WeightsDownloader()
+            weights_downloader.download_weights(WEIGHTS_STR, MODEL_PATH)
+            model_config_path = f"{MODEL_PATH}/{WEIGHTS_STR}/model_config.json"
+            model_ckpt_path = f"{MODEL_PATH}/{WEIGHTS_STR}/model.ckpt"
+            with open(model_config_path) as f:
+                model_config = json.load(f)
+            model = create_model_from_config(model_config)
+            model.load_state_dict(load_ckpt_state_dict(model_ckpt_path))
         return model, model_config
 
     def predict(

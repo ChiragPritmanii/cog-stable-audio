@@ -3,7 +3,7 @@ import subprocess
 import tarfile
 import time
 
-BUCKET_URL = "https://open-source-models.s3.fr-par.scw.cloud"
+BUCKET_URL = os.getenv("WEIGHTS_BUCKET_URL", "https://open-source-models.s3.fr-par.scw.cloud")
 
 
 class WeightsDownloader:
